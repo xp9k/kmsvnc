@@ -38,6 +38,8 @@ struct kmsvnc_data
     struct vnc_opt *vnc_opt;
     char input_wakeup;
     char disable_input;
+    /* Без буфера обмена (текст и файлы, clipboard.c). */
+    char disable_clipboard;
     int va_derive_enabled;
     char debug_enabled;
     int source_plane;

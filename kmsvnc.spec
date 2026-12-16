@@ -13,7 +13,7 @@
 
 Name:           kmsvnc
 Version:        0.0.6
-Release:        15.%{snapdate}git%{shortcommit}.dno%{?dist}
+Release:        16.%{snapdate}git%{shortcommit}.dno%{?dist}
 Summary:        VNC-сервер экрана через DRM/KMS (X11, Wayland, консоль)
 Group:          Networking/Remote access
 License:        GPLv3 and GPLv2+
@@ -38,6 +38,11 @@ BuildRequires:  pkgconfig(egl)
 BuildRequires:  pkgconfig(glesv2)
 BuildRequires:  pkgconfig(gbm)
 BuildRequires:  pkgconfig(json-c)
+# Помощник буфера обмена: X11 (XFixes) и Wayland (wlr-data-control).
+BuildRequires:  pkgconfig(x11)
+BuildRequires:  pkgconfig(xfixes)
+BuildRequires:  pkgconfig(wayland-client)
+BuildRequires:  pkgconfig(wayland-scanner)
 
 %description
 kmsvnc читает изображение экрана напрямую из буфера кадра DRM/KMS и
@@ -52,6 +57,8 @@ NVIDIA, Intel, AMD: импорт текущего буфера экрана че
 запросу клиента в целое число раз.
 Захват по запросам клиентов, изменения отмечаются плитками 64×64.
 libvncserver %{lvs_version} встроена статически (одинаково на МОС 12 и 13).
+Буфер обмена с сеансом пользователя (X11 и Wayland): текст и файлы с папками,
+через помощника kmsvnc-clipboard, запущенного от имени пользователя.
 Служба в пакет не входит, её создаёт мастер настройки dno-tool.
 
 %prep
@@ -79,6 +86,7 @@ cmake -S . -B _build \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=%{_prefix} \
     -DCMAKE_C_FLAGS="%{optflags}" \
+    -DCMAKE_INSTALL_LIBEXECDIR=%{_libexecdir} \
     -DKMSVNC_LIBVNCSERVER_PREFIX="$PWD/_lvs"
 cmake --build _build %{?_smp_mflags}
 
@@ -90,8 +98,17 @@ cp libvncserver-LibVNCServer-%{lvs_version}/COPYING COPYING.libvncserver
 %license LICENSE COPYING.libvncserver
 %doc README.md
 %{_bindir}/kmsvnc
+%{_libexecdir}/kmsvnc-clipboard
 
 %changelog
+* Wed Dec 16 2026 dno-tool - 0.0.6-16.20240625git190db24.dno
+- Буфер обмена с графическим сеансом пользователя за экраном (X11 и Wayland KWin): текст в обе
+  стороны (Extended Clipboard, UTF-8) и файлы с папками (расширение 0x444E4F46 для окна VNC
+  dno-tool). Wayland - протокол ext-data-control-v1 (KWin 6) или wlr-data-control.
+  Сеанс берётся из logind (seat0), с буфером работает помощник kmsvnc-clipboard от
+  имени пользователя; при смене сеанса он перезапускается. Ключ --disable-clipboard выключает
+  обмен.
+
 * Mon Nov 23 2026 dno-tool - 0.0.6-15.20240625git190db24.dno
 - После выхода пользователя kmsvnc показывал его рабочий стол (миниатюры, окно VNC), пока экран
   не просыпался от ввода: экран без буфера (выключен, смена сеанса) оставлял последний кадр

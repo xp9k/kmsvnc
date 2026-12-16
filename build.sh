@@ -70,7 +70,8 @@ dnf -y -q --setopt=install_weak_deps=False install rpm-build gcc make cmake patc
     'pkgconfig(libdrm)' 'pkgconfig(xkbcommon)' \
     'pkgconfig(zlib)' 'pkgconfig(libjpeg)' 'pkgconfig(libpng)' \
     'pkgconfig(libva)' 'pkgconfig(libva-drm)' \
-    'pkgconfig(egl)' 'pkgconfig(glesv2)' 'pkgconfig(gbm)' 'pkgconfig(json-c)'
+    'pkgconfig(egl)' 'pkgconfig(glesv2)' 'pkgconfig(gbm)' 'pkgconfig(json-c)' \
+    'pkgconfig(x11)' 'pkgconfig(xfixes)' 'pkgconfig(wayland-client)' 'pkgconfig(wayland-scanner)'
 echo "Окружение: $(getconf GNU_LIBC_VERSION), $(rpm -q lib64va-devel)"
 rpmbuild -ba --define '_topdir /work' --define '_sourcedir /work/SOURCES' /work/kmsvnc.spec
 find /work/RPMS /work/SRPMS -name '*.rpm' -exec cp {} /out/ \;

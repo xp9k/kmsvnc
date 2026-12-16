@@ -19,6 +19,7 @@
 #include "va.h"
 #include "egl_capture.h"
 #include "thumbnail.h"
+#include "clipboard.h"
 
 struct kmsvnc_data *kmsvnc = NULL;
 
@@ -374,6 +375,7 @@ static struct argp_option kmsvnc_main_options[] = {
     {"va-byteorder-swap", 0xff0c, 0, OPTION_ARG_OPTIONAL, "Force swap vaapi image rgb byteorder"},
     {"wakeup", 'w', 0, OPTION_ARG_OPTIONAL, "Move mouse to wake the system up before start"},
     {"disable-input", 'i', 0, OPTION_ARG_OPTIONAL, "Disable uinput"},
+    {"disable-clipboard", 0xff0e, 0, OPTION_ARG_OPTIONAL, "Disable clipboard (text and files) with the session"},
     {"desktop-name", 'n', "kmsvnc", 0, "Specify vnc desktop name"},
     {"password-file", 0xff0d, "", 0, "File containing password (max 8 characters)"},
     {0}
@@ -495,6 +497,9 @@ static error_t parse_opt(int key, char *arg, struct argp_state *state) {
             break;
         case 0xff0d:
             kmsvnc->vnc_opt->password_file = arg;
+            break;
+        case 0xff0e:
+            kmsvnc->disable_clipboard = 1;
             break;
         case 'w':
             kmsvnc->input_wakeup = 1;
@@ -687,7 +692,9 @@ int main(int argc, char **argv)
             }
     }
     thumbnail_register();
+    clipboard_init(kmsvnc->server);
     rfbInitServer(kmsvnc->server);
+    clipboard_start();
     capture_init_wait();
     rfbRunEventLoop(kmsvnc->server, -1, TRUE);
     int cursor_frame = 0;
@@ -774,6 +781,7 @@ int main(int argc, char **argv)
             }
         }
     }
+    clipboard_stop();
     cleanup();
     return 0;
 }

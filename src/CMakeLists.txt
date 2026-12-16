@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.13)
 project(kmsvnc LANGUAGES C)
+include(GNUInstallDirs)
 
 IF(NOT CMAKE_BUILD_TYPE OR CMAKE_BUILD_TYPE STREQUAL "")
   set(CMAKE_BUILD_TYPE "Release" CACHE STRING "" FORCE)
@@ -38,9 +39,22 @@ pkg_search_module(EGL REQUIRED egl)
 pkg_search_module(GLES REQUIRED glesv2)
 pkg_search_module(GBM REQUIRED gbm)
 pkg_search_module(JSONC REQUIRED json-c)
+# Помощник буфера обмена (kmsvnc-clipboard): буфер сеанса Wayland (wlr-data-control) и X11.
+pkg_search_module(X11 REQUIRED x11)
+pkg_search_module(XFIXES REQUIRED xfixes)
+pkg_search_module(WAYLAND_CLIENT REQUIRED wayland-client)
+pkg_get_variable(WAYLAND_SCANNER_PATH wayland-scanner wayland_scanner)
+find_program(WAYLAND_SCANNER NAMES wayland-scanner HINTS "${WAYLAND_SCANNER_PATH}")
+if(NOT WAYLAND_SCANNER)
+  message(FATAL_ERROR "wayland-scanner не найден")
+endif()
 
 add_executable(kmsvnc)
-set(kmsvnc_SOURCES kmsvnc.c drm.c input.c keymap.c va.c drm_master.c egl_capture.c screen_layout.c thumbnail.c)
+set(kmsvnc_SOURCES kmsvnc.c drm.c input.c keymap.c va.c drm_master.c egl_capture.c screen_layout.c thumbnail.c
+    clipboard.c clip_io.c clip_session.c)
+# Помощника kmsvnc запускает по этому пути (KMSVNC_CLIPBOARD_AGENT в окружении перекрывает).
+target_compile_definitions(kmsvnc PRIVATE
+  KMSVNC_CLIPBOARD_AGENT_PATH="${CMAKE_INSTALL_FULL_LIBEXECDIR}/kmsvnc-clipboard")
 
 include(CheckIncludeFiles)
 CHECK_INCLUDE_FILES("linux/uinput.h;linux/dma-buf.h" HAVE_LINUX_API_HEADERS)
@@ -95,3 +109,25 @@ target_link_libraries(kmsvnc PUBLIC
   ${JSONC_LIBRARIES}
 )
 install(TARGETS kmsvnc RUNTIME DESTINATION bin)
+
+# Протоколы буфера без окна: ext-data-control-v1 (стандарт, KWin 6) и wlr-data-control (wlroots, KWin 5).
+set(DATA_CONTROL_SOURCES)
+foreach(protocol ext-data-control-v1 wlr-data-control-unstable-v1)
+  set(xml "${CMAKE_CURRENT_SOURCE_DIR}/agent/${protocol}.xml")
+  set(header "${CMAKE_CURRENT_BINARY_DIR}/${protocol}-client-protocol.h")
+  set(code "${CMAKE_CURRENT_BINARY_DIR}/${protocol}-protocol.c")
+  add_custom_command(OUTPUT "${header}"
+    COMMAND "${WAYLAND_SCANNER}" client-header "${xml}" "${header}"
+    DEPENDS "${xml}")
+  add_custom_command(OUTPUT "${code}"
+    COMMAND "${WAYLAND_SCANNER}" private-code "${xml}" "${code}"
+    DEPENDS "${xml}")
+  list(APPEND DATA_CONTROL_SOURCES "${header}" "${code}")
+endforeach()
+add_executable(kmsvnc-clipboard agent/agent.c agent/wayland.c agent/x11.c clip_io.c ${DATA_CONTROL_SOURCES})
+target_include_directories(kmsvnc-clipboard PRIVATE
+  "${CMAKE_CURRENT_BINARY_DIR}"
+  ${JSONC_INCLUDE_DIRS} ${X11_INCLUDE_DIRS} ${XFIXES_INCLUDE_DIRS} ${WAYLAND_CLIENT_INCLUDE_DIRS})
+target_link_libraries(kmsvnc-clipboard PRIVATE
+  Threads::Threads ${JSONC_LIBRARIES} ${X11_LIBRARIES} ${XFIXES_LIBRARIES} ${WAYLAND_CLIENT_LIBRARIES})
+install(TARGETS kmsvnc-clipboard RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR})
