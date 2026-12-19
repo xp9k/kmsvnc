@@ -6,8 +6,7 @@
 # Из Windows - scripts/build_kmsvnc.ps1 проекта dno-tool-next (WSL-стенд dno-build). Нужен podman
 # или docker. Пакет собирается с glibc 2.33 и библиотеками МОС 12: он
 # ставится и на МОС 12, и на МОС 13 (sonames библиотек совпадают). Пакеты
-# для сборки берутся из зеркала МОС (os.mos.ru), исходники - из закреплённого
-# коммита форка или локального клона src/.
+# для сборки берутся из зеркала МОС (os.mos.ru), исходники - из src/.
 set -euo pipefail
 
 # KMSVNC_PACKAGING - каталог проекта kmsvnc, если скрипт запущен не из него.
@@ -17,9 +16,6 @@ IMAGE=docker.io/rosalab/rosa2021.1@sha256:2be149fd2f4e00bb4da5c3ea7ce600bc29e47d
 MIRROR=${KMSVNC_MIRROR:-http://os.mos.ru/repo/r/rosa2021.1/base/release/repository/x86_64}
 COMMIT=$(sed -n 's/^%global commit[[:space:]]*//p' "$HERE/kmsvnc.spec")
 TARBALL="kmsvnc-$COMMIT.tar.gz"
-SOURCE_COMMIT=1c68c57140073df2c13ba1ab2c214ef69b4ed9cb
-SOURCE_SHA256=df779c86728c53faeee4009c938fa46ff8f68c8fa7aa3ecc685e58a74aa66bed
-SOURCE_URL="https://codeload.github.com/xp9k/kmsvnc/tar.gz/$SOURCE_COMMIT"
 # libvncserver встраивается в kmsvnc статически (см. kmsvnc.spec).
 LVS_VERSION=$(sed -n 's/^%global lvs_version[[:space:]]*//p' "$HERE/kmsvnc.spec")
 LVS_SHA256=62352c7795e231dfce044beb96156065a05a05c974e5de9e023d688d8ff675d7
@@ -34,13 +30,6 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/SOURCES" "$OUT"
 SOURCE_DIR="$HERE/src"
-if [ ! -f "$SOURCE_DIR/CMakeLists.txt" ]; then
-    curl -fsSL --retry 2 -o "$WORK/source.tar.gz" "$SOURCE_URL"
-    echo "$SOURCE_SHA256  $WORK/source.tar.gz" | sha256sum -c --quiet -
-    mkdir "$WORK/source"
-    tar -xzf "$WORK/source.tar.gz" --no-same-owner -C "$WORK/source"
-    SOURCE_DIR="$WORK/source/kmsvnc-$SOURCE_COMMIT"
-fi
 test -f "$SOURCE_DIR/CMakeLists.txt"
 tar -C "$SOURCE_DIR" --exclude=.git --transform "s,^,kmsvnc-$COMMIT/," \
     -czf "$WORK/SOURCES/$TARBALL" .
