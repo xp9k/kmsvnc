@@ -39,6 +39,8 @@ pkg_search_module(EGL REQUIRED egl)
 pkg_search_module(GLES REQUIRED glesv2)
 pkg_search_module(GBM REQUIRED gbm)
 pkg_search_module(JSONC REQUIRED json-c)
+# TLS на порту VNC (tls.c): libgnutls.so.30 одна в МОС 12 и МОС 13.
+pkg_search_module(GNUTLS REQUIRED gnutls)
 # Помощник буфера обмена (kmsvnc-clipboard): буфер сеанса Wayland (wlr-data-control) и X11.
 pkg_search_module(X11 REQUIRED x11)
 pkg_search_module(XFIXES REQUIRED xfixes)
@@ -51,7 +53,7 @@ endif()
 
 add_executable(kmsvnc)
 set(kmsvnc_SOURCES kmsvnc.c drm.c input.c keymap.c va.c drm_master.c egl_capture.c screen_layout.c thumbnail.c
-    clipboard.c clip_io.c clip_session.c)
+    clipboard.c clip_io.c clip_session.c tls.c)
 # Помощника kmsvnc запускает по этому пути (KMSVNC_CLIPBOARD_AGENT в окружении перекрывает).
 target_compile_definitions(kmsvnc PRIVATE
   KMSVNC_CLIPBOARD_AGENT_PATH="${CMAKE_INSTALL_FULL_LIBEXECDIR}/kmsvnc-clipboard")
@@ -94,6 +96,7 @@ target_include_directories(kmsvnc PUBLIC
   ${GLES_INCLUDE_DIRS}
   ${GBM_INCLUDE_DIRS}
   ${JSONC_INCLUDE_DIRS}
+  ${GNUTLS_INCLUDE_DIRS}
 )
 target_link_libraries(kmsvnc PUBLIC
   Threads::Threads
@@ -107,6 +110,7 @@ target_link_libraries(kmsvnc PUBLIC
   ${GLES_LIBRARIES}
   ${GBM_LIBRARIES}
   ${JSONC_LIBRARIES}
+  ${GNUTLS_LIBRARIES}
 )
 install(TARGETS kmsvnc RUNTIME DESTINATION bin)
 

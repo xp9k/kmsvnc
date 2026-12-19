@@ -13,7 +13,7 @@
 
 Name:           kmsvnc
 Version:        0.0.6
-Release:        16.%{snapdate}git%{shortcommit}.dno%{?dist}
+Release:        17.%{snapdate}git%{shortcommit}.dno%{?dist}
 Summary:        VNC-сервер экрана через DRM/KMS (X11, Wayland, консоль)
 Group:          Networking/Remote access
 License:        GPLv3 and GPLv2+
@@ -38,6 +38,8 @@ BuildRequires:  pkgconfig(egl)
 BuildRequires:  pkgconfig(glesv2)
 BuildRequires:  pkgconfig(gbm)
 BuildRequires:  pkgconfig(json-c)
+# TLS на порту VNC (сертификаты вместо пароля для ядра dno-tool).
+BuildRequires:  pkgconfig(gnutls)
 # Помощник буфера обмена: X11 (XFixes) и Wayland (wlr-data-control).
 BuildRequires:  pkgconfig(x11)
 BuildRequires:  pkgconfig(xfixes)
@@ -59,6 +61,8 @@ NVIDIA, Intel, AMD: импорт текущего буфера экрана че
 libvncserver %{lvs_version} встроена статически (одинаково на МОС 12 и 13).
 Буфер обмена с сеансом пользователя (X11 и Wayland): текст и файлы с папками,
 через помощника kmsvnc-clipboard, запущенного от имени пользователя.
+TLS 1.3 на том же порту VNC: клиент с доверенным сертификатом получает экран
+без пароля, остальные - вход по паролю VNC (или отказ с --tls-only).
 Служба в пакет не входит, её создаёт мастер настройки dno-tool.
 
 %prep
@@ -101,6 +105,13 @@ cp libvncserver-LibVNCServer-%{lvs_version}/COPYING COPYING.libvncserver
 %{_libexecdir}/kmsvnc-clipboard
 
 %changelog
+* Sat Dec 19 2026 dno-tool - 0.0.6-17.20240625git190db24.dno
+- TLS 1.3 на порту VNC (--tls-key, --tls-trust, --tls-only): kmsvnc сам принимает подключения,
+  клиент, начавший с TLS, проходит рукопожатие в своём потоке (не дольше 10 с) и допускается,
+  только если его сертификат побайтно совпадает с доверенным (срок и цепочка не проверяются: часы
+  хостов бывают сброшены), затем получает экран без пароля VNC. Клиент без TLS получает прежний
+  вход по паролю; без пароля или с --tls-only ему отказывается. Без ключей TLS поведение прежнее.
+
 * Wed Dec 16 2026 dno-tool - 0.0.6-16.20240625git190db24.dno
 - Буфер обмена с графическим сеансом пользователя за экраном (X11 и Wayland KWin): текст в обе
   стороны (Extended Clipboard, UTF-8) и файлы с папками (расширение 0x444E4F46 для окна VNC

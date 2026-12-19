@@ -28,6 +28,10 @@ struct vnc_opt
     char disable_cmpfb;
     char *desktop_name;
     char *password_file;
+    /* TLS на порту VNC (tls.c): ключ и сертификат сервера, доверенные сертификаты клиентов. */
+    char *tls_key;
+    char *tls_trust;
+    char tls_only;
 };
 
 struct kmsvnc_data

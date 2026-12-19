@@ -20,6 +20,7 @@
 #include "egl_capture.h"
 #include "thumbnail.h"
 #include "clipboard.h"
+#include "tls.h"
 
 struct kmsvnc_data *kmsvnc = NULL;
 
@@ -378,6 +379,9 @@ static struct argp_option kmsvnc_main_options[] = {
     {"disable-clipboard", 0xff0e, 0, OPTION_ARG_OPTIONAL, "Disable clipboard (text and files) with the session"},
     {"desktop-name", 'n', "kmsvnc", 0, "Specify vnc desktop name"},
     {"password-file", 0xff0d, "", 0, "File containing password (max 8 characters)"},
+    {"tls-key", 0xff0f, "FILE", 0, "PEM file with the server private key and certificate: TLS 1.3 on the VNC port"},
+    {"tls-trust", 0xff10, "FILE", 0, "PEM file with trusted client certificates (TLS clients get the screen without a password)"},
+    {"tls-only", 0xff11, 0, OPTION_ARG_OPTIONAL, "Refuse connections without TLS"},
     {0}
 };
 
@@ -500,6 +504,15 @@ static error_t parse_opt(int key, char *arg, struct argp_state *state) {
             break;
         case 0xff0e:
             kmsvnc->disable_clipboard = 1;
+            break;
+        case 0xff0f:
+            kmsvnc->vnc_opt->tls_key = arg;
+            break;
+        case 0xff10:
+            kmsvnc->vnc_opt->tls_trust = arg;
+            break;
+        case 0xff11:
+            kmsvnc->vnc_opt->tls_only = 1;
             break;
         case 'w':
             kmsvnc->input_wakeup = 1;
@@ -691,12 +704,31 @@ int main(int argc, char **argv)
                 kmsvnc->server->passwordCheck = rfbCheckPasswordByList;
             }
     }
+    /* TLS: порт слушает tls.c, libvncserver получает уже принятые соединения. */
+    int use_tls = kmsvnc->vnc_opt->tls_key || kmsvnc->vnc_opt->tls_trust || kmsvnc->vnc_opt->tls_only;
+    if (use_tls) {
+        if (tls_init(kmsvnc->vnc_opt->tls_key, kmsvnc->vnc_opt->tls_trust, kmsvnc->vnc_opt->tls_only)) {
+            cleanup();
+            return 1;
+        }
+        kmsvnc->server->port = 0;
+        kmsvnc->server->ipv6port = 0;
+    }
     thumbnail_register();
     clipboard_init(kmsvnc->server);
     rfbInitServer(kmsvnc->server);
     clipboard_start();
     capture_init_wait();
     rfbRunEventLoop(kmsvnc->server, -1, TRUE);
+    if (use_tls && tls_start(kmsvnc->server, kmsvnc->vnc_opt->bind, kmsvnc->vnc_opt->bind6,
+                             kmsvnc->vnc_opt->disable_ipv6, kmsvnc->vnc_opt->port)) {
+        fprintf(stderr, "tls: cannot listen on port %d\n", kmsvnc->vnc_opt->port);
+        kmsvnc->shutdown = 1;
+        rfbShutdownServer(kmsvnc->server, TRUE);
+        clipboard_stop();
+        cleanup();
+        return 1;
+    }
     int cursor_frame = 0;
     long long frame_ns = kmsvnc->vnc_opt->sleep_ns;
     long long last_capture = 0;
@@ -780,6 +812,9 @@ int main(int argc, char **argv)
                 }
             }
         }
+    }
+    if (use_tls) {
+        tls_stop();
     }
     clipboard_stop();
     cleanup();
